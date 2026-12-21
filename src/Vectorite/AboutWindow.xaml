@@ -1,0 +1,63 @@
+<Window x:Class="Vectorite.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico"
+        Title="About Vectorite"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Muted" Color="#5F6368" />
+    </Window.Resources>
+    <!-- Hyperlinks open in the default browser via OnLink; the texts mirror THIRD-PARTY-NOTICES.md. -->
+    <StackPanel Margin="28,24,28,20" MaxWidth="480">
+        <StackPanel Orientation="Horizontal">
+            <Image x:Name="AppIcon" Width="64" Height="64" VerticalAlignment="Top"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <StackPanel Margin="18,2,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Vectorite" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock x:Name="VersionText" Margin="0,2,0,0" Foreground="{StaticResource Muted}" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+            <Button x:Name="UpdateButton" Content="Check for updates" Padding="12,4" Margin="0" Click="OnCheckForUpdates" />
+            <TextBlock x:Name="UpdateStatus" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                       MaxWidth="300" Foreground="{StaticResource Muted}" />
+        </StackPanel>
+        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}"
+                   Text="New versions are also downloaded automatically when the app starts and installed when you close it." />
+
+        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap"
+                   Text="A vector editor for logos and icons: shapes, text, emoji and pen paths, combined and aligned, saved as SVG and exported as PNG, multi-size .ico or a whole set of app-icon sizes." />
+
+        <TextBlock Margin="0,14,0,0" FontWeight="SemiBold">
+            <Hyperlink NavigateUri="https://github.com/kreaton" RequestNavigate="OnLink" ToolTip="github.com/kreaton"><Run x:Name="CopyrightText" /></Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://github.com/kreaton/Vectorite/blob/main/LICENSE" RequestNavigate="OnLink">MIT License</Hyperlink>
+        </TextBlock>
+        <TextBlock Margin="0,2,0,0">
+            <Hyperlink NavigateUri="https://github.com/kreaton/Vectorite" RequestNavigate="OnLink">github.com/kreaton/Vectorite</Hyperlink>
+        </TextBlock>
+        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
+                   Text="Idea and ownership: Per Hejndorf. Code written with Claude (Anthropic) in Claude Code." />
+        <!-- Buy Me a Coffee's own button, at the height their embed code uses for the small one. -->
+        <TextBlock Margin="0,12,0,0" HorizontalAlignment="Left">
+            <Hyperlink NavigateUri="https://www.buymeacoffee.com/phejndorf" RequestNavigate="OnLink" TextDecorations="{x:Null}"
+                       ToolTip="buymeacoffee.com/phejndorf" AutomationProperties.Name="Buy me a coffee">
+                <Image Source="/Assets/bmc-button.png" Width="128" Height="36" RenderOptions.BitmapScalingMode="HighQuality" />
+            </Hyperlink>
+        </TextBlock>
+
+        <TextBlock Margin="0,16,0,4" Text="Built with" FontWeight="SemiBold" />
+        <TextBlock TextWrapping="Wrap">
+            <Hyperlink NavigateUri="https://dotnet.microsoft.com" RequestNavigate="OnLink">.NET 10 and WPF</Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://github.com/mono/SkiaSharp" RequestNavigate="OnLink">SkiaSharp</Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://github.com/harfbuzz/harfbuzz" RequestNavigate="OnLink">HarfBuzz</Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://github.com/wieslawsoltes/Svg.Skia" RequestNavigate="OnLink">Svg.Skia</Hyperlink><Run Text=" · " />
+            <Hyperlink NavigateUri="https://velopack.io" RequestNavigate="OnLink">Velopack</Hyperlink>
+        </TextBlock>
+
+        <Button Content="OK" IsDefault="True" IsCancel="True" MinWidth="96" Margin="0,20,0,0" Padding="0,4"
+                HorizontalAlignment="Right" />
+    </StackPanel>
+</Window>
