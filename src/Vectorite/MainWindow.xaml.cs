@@ -450,11 +450,13 @@ public partial class MainWindow : Window
 
     public void OpenFile(string path) => Run(() =>
     {
+        bool flattened = false;
         if (Path.GetExtension(path).Equals(".svg", StringComparison.OrdinalIgnoreCase))
         {
             var doc = SvgFile.Read(File.ReadAllText(path));
-            _editor.Load(doc);
-            _path = path;
+            _path = doc.GradientsFlattened ? null : path; // saving must not replace the original's gradients
+            _editor.Load(doc, saved: !doc.GradientsFlattened);
+            flattened = doc.GradientsFlattened;
         }
         else
         {
@@ -463,7 +465,13 @@ public partial class MainWindow : Window
             _editor.Load(new Document { Width = image.Width, Height = image.Height, Shapes = { image } }, saved: false);
         }
         Canvas.Fit(); UpdateTitle();
+        if (flattened)
+            TellFlattened(new[] { Path.GetFileName(path) }, "\n\nIt opened as a new drawing, so saving will not overwrite the original file.");
     });
+
+    private void TellFlattened(IReadOnlyCollection<string> files, string more = "") =>
+        MessageBox.Show(this, "Gradients were replaced by a single colour, so that the shapes stay editable, in:\n\n" +
+            string.Join("\n", files) + more, "Vectorite", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private bool Save(bool saveAs)
     {
@@ -530,19 +538,29 @@ public partial class MainWindow : Window
     private void Import()
     {
         var dialog = new OpenFileDialog { Filter = "SVG, images and icons|*.svg;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp;*.ico|All files|*.*", Multiselect = true };
-        if (dialog.ShowDialog(this) == true)
-            foreach (var file in dialog.FileNames) Place(file);
+        if (dialog.ShowDialog(this) == true) PlaceAll(dialog.FileNames);
     }
 
-    private void Place(string path)
+    private void PlaceAll(string[] files)
     {
+        var flattened = new List<string>();
+        foreach (var file in files)
+            Run(() => { if (Place(file)) flattened.Add(Path.GetFileName(file)); });
+        if (flattened.Count > 0) TellFlattened(flattened);
+    }
+
+    /// <summary>Adds a file to the drawing; true if its gradients were replaced by a single colour.</summary>
+    private bool Place(string path)
+    {
+        bool flattened = false;
         List<Shape> shapes;
         float w, h;
         if (Path.GetExtension(path).Equals(".svg", StringComparison.OrdinalIgnoreCase))
         {
             var source = SvgFile.Read(File.ReadAllText(path));
             (shapes, w, h) = (source.Shapes, source.Width, source.Height);
-            if (shapes.Count == 0) return;
+            if (shapes.Count == 0) return false;
+            flattened = source.GradientsFlattened;
             var group = shapes.Count > 1 ? Guid.NewGuid().ToString("N") : null;
             shapes.ForEach(s => { s.Id = Guid.NewGuid().ToString("N"); s.GroupId = group; });
         }
@@ -559,12 +577,12 @@ public partial class MainWindow : Window
             s.X += (d.Width - w * k) / 2; s.Y += (d.Height - h * k) / 2;
         }
         _editor.Add(shapes.ToArray());
+        return flattened;
     }
 
     private void OnDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
-            foreach (var file in files) Run(() => Place(file));
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files) PlaceAll(files);
     }
 
     // ---------- clipboard and keys ----------

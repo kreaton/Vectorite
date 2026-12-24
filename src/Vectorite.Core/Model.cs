@@ -68,6 +68,9 @@ public sealed class Document
     public string? Background { get; set; }     // null = transparent
     public List<Shape> Shapes { get; set; } = new();
 
+    /// <summary>Set by the SVG import when gradients were replaced by a single colour.</summary>
+    [JsonIgnore] public bool GradientsFlattened { get; set; }
+
     private static readonly JsonSerializerOptions Options = new() { Converters = { new JsonStringEnumConverter() } };
 
     public Document Clone() => new()

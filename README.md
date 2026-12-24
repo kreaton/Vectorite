@@ -36,7 +36,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 - Group and ungroup, bring forward and send back, flip and rotate, and a layer list
 - Fills, two-colour gradients at any angle, outlines and opacity. The colour picker has a palette, hue, saturation, brightness, transparency and hex, and new shapes get the colours you picked last
 - Grid, and snapping to objects and the grid
-- Import images, SVG files and icons. Simple SVG shapes become editable; files using gradients, text, CSS or clipping are placed as one scalable graphic that you can move, resize and rotate
+- Import images, SVG files and icons. Simple SVG shapes become editable, with gradients replaced by a single colour (Vectorite tells you when it does this); files using text, CSS or clipping are placed as one scalable graphic that you can move, resize and rotate
 - Save as SVG; export a PNG at any size, a multi-size `.ico`, or a PNG set for app icons; copy the canvas to the clipboard as PNG
 
 ## Keyboard shortcuts

@@ -6,14 +6,21 @@ using SkiaSharp;
 namespace Vectorite.Core;
 
 /// <summary>
-/// Imports other people's SVGs. Simple drawings become editable shapes; anything using features we don't
-/// model (gradients, clipping, CSS, text, ...) is kept whole as one scalable graphic.
+/// Imports other people's SVGs. Simple drawings become editable shapes, with gradients replaced by a single
+/// colour; anything using features we don't model (clipping, CSS, text, ...) is kept whole as one scalable graphic.
 /// </summary>
 public static class SvgImport
 {
     private sealed class Unsupported : Exception { }
 
     private sealed record Style(string Fill, string Stroke, float StrokeWidth, float FillOpacity, float StrokeOpacity, float Opacity, bool EvenOdd);
+
+    /// <summary>The file's gradients by id, and whether any shape used one.</summary>
+    private sealed class Gradients
+    {
+        public Dictionary<string, XElement> ById { get; } = new();
+        public bool Used { get; set; }
+    }
 
     public static Document Import(string svg)
     {
@@ -39,7 +46,11 @@ public static class SvgImport
                     .PostConcat(SKMatrix.CreateTranslation((w - view[2] * k) / 2, (h - view[3] * k) / 2));
             }
             var style = Inherit(new Style("#000000", "none", 1, 1, 1, 1, false), root);
-            foreach (var child in root.Elements()) Walk(child, m, style, null, doc);
+            var gradients = new Gradients();
+            foreach (var g in root.Descendants().Where(IsGradient))
+                if ((string?)g.Attribute("id") is { } id) gradients.ById.TryAdd(id, g);
+            foreach (var child in root.Elements()) Walk(child, m, style, null, doc, gradients);
+            doc.GradientsFlattened = gradients.Used;
         }
         catch (Exception e) when (e is Unsupported or FormatException)
         {
@@ -61,11 +72,12 @@ public static class SvgImport
         };
     }
 
-    private static void Walk(XElement e, SKMatrix parent, Style inherited, string? group, Document doc)
+    private static void Walk(XElement e, SKMatrix parent, Style inherited, string? group, Document doc, Gradients gradients)
     {
         var name = e.Name.LocalName;
         if (name is "title" or "desc" or "metadata" or "namedview") return;
-        if (name == "defs") { if (e.HasElements) throw new Unsupported(); return; }
+        if (IsGradient(e)) return;
+        if (name == "defs") { if (!e.Elements().All(IsGradient)) throw new Unsupported(); return; }
         if (e.Attribute("clip-path") != null || e.Attribute("mask") != null || e.Attribute("filter") != null || e.Attribute("class") != null)
             throw new Unsupported();
 
@@ -75,7 +87,7 @@ public static class SvgImport
         if (name == "g")
         {
             group ??= Guid.NewGuid().ToString("N");
-            foreach (var child in e.Elements()) Walk(child, m, style, group, doc);
+            foreach (var child in e.Elements()) Walk(child, m, style, group, doc, gradients);
             return;
         }
 
@@ -110,15 +122,18 @@ public static class SvgImport
 
         var shape = Geometry.FromPath(moved, new Shape
         {
-            Fill = name == "line" ? null : Color(style.Fill, style.FillOpacity),
-            Stroke = Color(style.Stroke, style.StrokeOpacity),
+            Fill = name == "line" ? null : Color(style.Fill, style.FillOpacity, gradients),
+            Stroke = Color(style.Stroke, style.StrokeOpacity, gradients),
             StrokeWidth = style.StrokeWidth * (float)Math.Sqrt(Math.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY)),
             Opacity = style.Opacity, GroupId = group
         });
         doc.Shapes.Add(shape);
     }
 
-    private static Style Inherit(Style s, XElement e)
+    private static bool IsGradient(XElement e) => e.Name.LocalName is "linearGradient" or "radialGradient";
+
+    /// <summary>An element's attributes, with its style="..." declarations on top.</summary>
+    private static Dictionary<string, string> Props(XElement e)
     {
         var props = e.Attributes().Where(a => a.Name.Namespace == XNamespace.None).ToDictionary(a => a.Name.LocalName, a => a.Value);
         if (props.TryGetValue("style", out var css))
@@ -127,6 +142,12 @@ public static class SvgImport
                 var kv = part.Split(':', 2);
                 if (kv.Length == 2) props[kv[0].Trim()] = kv[1].Trim();
             }
+        return props;
+    }
+
+    private static Style Inherit(Style s, XElement e)
+    {
+        var props = Props(e);
         string Get(string k, string fallback) => props.TryGetValue(k, out var v) && v != "inherit" ? v : fallback;
         float Num(string k, float fallback) => props.TryGetValue(k, out var v) ? Length(v) ?? fallback : fallback;
         return new Style(
@@ -135,9 +156,38 @@ public static class SvgImport
             s.Opacity * Num("opacity", 1), Get("fill-rule", s.EvenOdd ? "evenodd" : "nonzero") == "evenodd");
     }
 
-    private static string? Color(string value, float opacity)
+    /// <summary>The colour standing in for a gradient: its first stop, or the first of the least transparent ones.</summary>
+    private static string? Flatten(string url, float opacity, Gradients gradients)
+    {
+        int hash = url.IndexOf('#'), end = url.IndexOf(')');
+        if (hash < 0 || end < hash) throw new Unsupported();
+        var id = url[(hash + 1)..end].Trim(' ', '"', '\'');
+        if (!gradients.ById.TryGetValue(id, out var gradient)) throw new Unsupported(); // a pattern, or missing
+
+        // A gradient without stops borrows them from the one it links to.
+        var seen = new HashSet<XElement>();
+        while (!gradient.Elements().Any(x => x.Name.LocalName == "stop"))
+        {
+            var link = gradient.Attributes().FirstOrDefault(a => a.Name.LocalName == "href")?.Value.Trim().TrimStart('#');
+            if (!seen.Add(gradient) || link == null || !gradients.ById.TryGetValue(link, out gradient)) throw new Unsupported();
+        }
+
+        var stops = gradient.Elements().Where(x => x.Name.LocalName == "stop").Select(x =>
+        {
+            if (x.Attribute("class") != null) throw new Unsupported();
+            var props = Props(x);
+            return (Color: props.GetValueOrDefault("stop-color", "#000000"),
+                    Opacity: props.TryGetValue("stop-opacity", out var o) ? Length(o) ?? 1 : 1);
+        });
+        var stop = stops.MaxBy(x => x.Opacity); // the first one, on a tie
+        gradients.Used = true;
+        return Color(stop.Color, stop.Opacity * opacity, gradients);
+    }
+
+    private static string? Color(string value, float opacity, Gradients gradients)
     {
         value = value.Trim();
+        if (value.StartsWith("url(")) return Flatten(value, opacity, gradients);
         if (value is "none" or "transparent") return null;
         SKColor c;
         if (value.StartsWith('#')) { if (!Colors.TryParse(value, out c)) throw new Unsupported(); }
