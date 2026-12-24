@@ -92,7 +92,7 @@ The app is built with WPF on .NET 10. Drawing, text and export use SkiaSharp, an
 | `src/Vectorite/MainWindow` | Title bar with the menu and tools, the property panel, layers, commands and keyboard shortcuts |
 | `src/Vectorite/CanvasView`, `Editor` | The drawing canvas with its tools, and the selection and undo history |
 | `src/Vectorite/ColorPicker`, `Dialogs`, `EmojiWindow` | The colour picker, the New and export dialogs, the emoji picker |
-| `src/Vectorite/AboutWindow`, `BuildInfo`, `BackgroundUpdate`, `Program` | About, version stamping, background updates and Velopack's start-up hook |
+| `src/Vectorite/AboutWindow`, `BuildInfo`, `Updater`, `Program` | About, version stamping, background updates and Velopack's start-up hook |
 
 ### Build and run
 
